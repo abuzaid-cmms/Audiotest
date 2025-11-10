@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>غرفة المكالمات الجماعية</title>
+    <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.19.0.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 900px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .setup-form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+
+        input {
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-join {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-join:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-leave {
+            background: #e74c3c;
+            color: white;
+            display: none;
+        }
+
+        .btn-leave:hover {
+            background: #c0392b;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #video-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .video-player {
+            position: relative;
+            background: #000;
+            border-radius: 15px;
+            overflow: hidden;
+            aspect-ratio: 16/9;
+        }
+
+        .video-player video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .video-label {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .control-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: #667eea;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: all 0.3s;
+        }
+
+        .control-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .control-btn.active {
+            background: #e74c3c;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            color: #856404;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 غرفة المكالمات الجماعية</h1>
+        
+        <div class="alert" id="alert">
+            <strong>تنبيه:</strong> يجب عليك الحصول على App ID من Agora.io وإدخاله أدناه
+        </div>
+
+        <div class="setup-form" id="setup-form">
+            <div class="input-group">
+                <label for="appid">App ID من Agora:</label>
+                <input type="text" id="appid" placeholder="أدخل App ID الخاص بك">
+            </div>
+            
+            <div class="input-group">
+                <label for="channel">اسم الغرفة:</label>
+                <input type="text" id="channel" placeholder="أدخل اسم الغرفة">
+            </div>
+            
+            <div class="input-group">
+                <label for="username">اسمك:</label>
+                <input type="text" id="username" placeholder="أدخل اسمك">
+            </div>
+
+            <button class="btn btn-join" id="join-btn">الانضمام للمكالمة</button>
+        </div>
+
+        <button class="btn btn-leave hidden" id="leave-btn">مغادرة المكالمة</button>
+
+        <div class="controls hidden" id="controls">
+            <button class="control-btn" id="mic-btn" title="كتم/تشغيل الميكروفون">🎤</button>
+            <button class="control-btn" id="camera-btn" title="إيقاف/تشغيل الكاميرا">📹</button>
+        </div>
+
+        <div id="video-container"></div>
+    </div>
+
+    <script>
+        let client;
+        let localAudioTrack;
+        let localVideoTrack;
+        let remoteUsers = {};
+        let isMicOn = true;
+        let isCameraOn = true;
+
+        const joinBtn = document.getElementById('join-btn');
+        const leaveBtn = document.getElementById('leave-btn');
+        const setupForm = document.getElementById('setup-form');
+        const controls = document.getElementById('controls');
+        const micBtn = document.getElementById('mic-btn');
+        const cameraBtn = document.getElementById('camera-btn');
+        const videoContainer = document.getElementById('video-container');
+
+        // الانضمام للمكالمة
+        joinBtn.addEventListener('click', async () => {
+            const appId = document.getElementById('appid').value.trim();
+            const channel = document.getElementById('channel').value.trim();
+            const username = document.getElementById('username').value.trim();
+
+            if (!appId || !channel || !username) {
+                alert('يرجى ملء جميع الحقول');
+                return;
+            }
+
+            try {
+                joinBtn.disabled = true;
+                joinBtn.textContent = 'جاري الانضمام...';
+
+                // إنشاء العميل
+                client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
+
+                // الاستماع للمستخدمين الآخرين
+                client.on('user-published', handleUserPublished);
+                client.on('user-unpublished', handleUserUnpublished);
+                client.on('user-left', handleUserLeft);
+
+                // الانضمام للقناة
+                await client.join(appId, channel, null, null);
+
+                // إنشاء وإرسال الصوت والفيديو المحلي
+                localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
+                localVideoTrack = await AgoraRTC.createCameraVideoTrack();
+
+                // عرض الفيديو المحلي
+                const playerDiv = document.createElement('div');
+                playerDiv.id = 'local-player';
+                playerDiv.className = 'video-player';
+                playerDiv.innerHTML = `<div class="video-label">${username} (أنت)</div>`;
+                videoContainer.appendChild(playerDiv);
+                localVideoTrack.play('local-player');
+
+                // نشر الصوت والفيديو
+                await client.publish([localAudioTrack, localVideoTrack]);
+
+                // تحديث الواجهة
+                setupForm.classList.add('hidden');
+                leaveBtn.classList.remove('hidden');
+                controls.classList.remove('hidden');
+
+            } catch (error) {
+                console.error('خطأ في الانضمام:', error);
+                alert('حدث خطأ في الانضمام للمكالمة: ' + error.message);
+                joinBtn.disabled = false;
+                joinBtn.textContent = 'الانضمام للمكالمة';
+            }
+        });
+
+        // مغادرة المكالمة
+        leaveBtn.addEventListener('click', async () => {
+            if (localAudioTrack) {
+                localAudioTrack.close();
+            }
+            if (localVideoTrack) {
+                localVideoTrack.close();
+            }
+            if (client) {
+                await client.leave();
+            }
+
+            videoContainer.innerHTML = '';
+            setupForm.classList.remove('hidden');
+            leaveBtn.classList.add('hidden');
+            controls.classList.add('hidden');
+            joinBtn.disabled = false;
+            joinBtn.textContent = 'الانضمام للمكالمة';
+        });
+
+        // التحكم في الميكروفون
+        micBtn.addEventListener('click', () => {
+            if (isMicOn) {
+                localAudioTrack.setEnabled(false);
+                micBtn.classList.add('active');
+                micBtn.textContent = '🔇';
+            } else {
+                localAudioTrack.setEnabled(true);
+                micBtn.classList.remove('active');
+                micBtn.textContent = '🎤';
+            }
+            isMicOn = !isMicOn;
+        });
+
+        // التحكم في الكاميرا
+        cameraBtn.addEventListener('click', () => {
+            if (isCameraOn) {
+                localVideoTrack.setEnabled(false);
+                cameraBtn.classList.add('active');
+                cameraBtn.textContent = '📵';
+            } else {
+                localVideoTrack.setEnabled(true);
+                cameraBtn.classList.remove('active');
+                cameraBtn.textContent = '📹';
+            }
+            isCameraOn = !isCameraOn;
+        });
+
+        // التعامل مع المستخدمين الجدد
+        async function handleUserPublished(user, mediaType) {
+            await client.subscribe(user, mediaType);
+
+            if (mediaType === 'video') {
+                const playerDiv = document.createElement('div');
+                playerDiv.id = `player-${user.uid}`;
+                playerDiv.className = 'video-player';
+                playerDiv.innerHTML = `<div class="video-label">مستخدم ${user.uid}</div>`;
+                videoContainer.appendChild(playerDiv);
+                user.videoTrack.play(`player-${user.uid}`);
+            }
+
+            if (mediaType === 'audio') {
+                user.audioTrack.play();
+            }
+
+            remoteUsers[user.uid] = user;
+        }
+
+        // التعامل مع إلغاء النشر
+        function handleUserUnpublished(user, mediaType) {
+            if (mediaType === 'video') {
+                const playerDiv = document.getElementById(`player-${user.uid}`);
+                if (playerDiv) {
+                    playerDiv.remove();
+                }
+            }
+        }
+
+        // التعامل مع مغادرة المستخدم
+        function handleUserLeft(user) {
+            const playerDiv = document.getElementById(`player-${user.uid}`);
+            if (playerDiv) {
+                playerDiv.remove();
+            }
+            delete remoteUsers[user.uid];
+        }
+    </script>
+</body>
+</html>
